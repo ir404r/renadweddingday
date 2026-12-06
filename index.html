@@ -335,12 +335,13 @@ function admRender(){const b=admShell();
   document.getElementById('admCsv').onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const csv='﻿'+['الاسم,الرسالة,الوقت'].concat(admRows.map(m=>[q(m.name),q(m.message),q(fmtWhen(m.created_at))].join(','))).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='رسائل-الضيوف.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
   b.querySelectorAll('.adm-del').forEach(x=>x.onclick=async()=>{const id=+x.dataset.id;if(admDel!==id){admDel=id;admRender();return}admDel=null;x.disabled=true;x.textContent='جاري الحذف…';
     try{const c=dbCfg(),r=await fetch(c.u+'/rest/v1/messages?id=eq.'+id,{method:'DELETE',headers:{apikey:c.k,Authorization:'Bearer '+admTok}});if(!r.ok)throw 0;admRows=admRows.filter(m=>m.id!==id)}catch(_){}admRender()})}
-function admCheck(){if(location.hash==='#admin'){admTok?admLoad():admLogin()}}
+const inAdm=()=>location.hash==='#admin';
+function admCheck(){if(inAdm()){try{if(typeof bgPause==='function')bgPause();if(typeof bgPaused!=='undefined')bgPaused=false}catch(e){}admTok?admLoad():admLogin()}}
 window.addEventListener('hashchange',admCheck);setTimeout(admCheck,50);
 
 /* start music automatically on the guest's first interaction (tap on "تفاصيل الدعوة", a tap, or scrolling down) */
 let autoDone=false,userTouched=false,userTouchedPause=false;
-function autoPlay(){if(autoDone||userTouched)return;const s=draft||S,au=ensureAudio(s);
+function autoPlay(){if(autoDone||userTouched||inAdm())return;const s=draft||S,au=ensureAudio(s);
   if(au){if(playing)toggleMusic();if(au.paused){try{const pr=au.play();if(pr&&pr.then)pr.then(()=>{autoDone=true;updatePlayer()}).catch(()=>{});else autoDone=!au.paused}catch(e){}}else autoDone=true}
   else{if(!playing)toggleMusic();if(ac&&ac.state!=='running'){try{ac.resume().then(()=>{if(ac.state==='running'){autoDone=true;updatePlayer()}})}catch(e){}}else if(playing)autoDone=true}
   updatePlayer()}
@@ -352,7 +353,7 @@ setTimeout(()=>{try{autoPlay()}catch(e){}},600);
 /* pause when the guest leaves the page or switches apps; resume when they come back */
 let bgPaused=false;
 function bgPause(){if(isPlaying()){bgPaused=true;if(audio&&!audio.paused)audio.pause();if(playing)toggleMusic();updatePlayer()}}
-function bgResume(){if(bgPaused&&!userTouchedPause){bgPaused=false;const s=draft||S,au=ensureAudio(s);if(au){const pr=au.play();if(pr&&pr.catch)pr.catch(()=>{})}else if(!playing)toggleMusic();updatePlayer()}}
+function bgResume(){if(bgPaused&&!userTouchedPause&&!inAdm()){bgPaused=false;const s=draft||S,au=ensureAudio(s);if(au){const pr=au.play();if(pr&&pr.catch)pr.catch(()=>{})}else if(!playing)toggleMusic();updatePlayer()}}
 document.addEventListener('visibilitychange',()=>{document.hidden?bgPause():bgResume()});
 window.addEventListener('pagehide',bgPause);window.addEventListener('blur',()=>{if(document.hidden)bgPause()});
 
