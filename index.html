@@ -340,13 +340,13 @@ function admCheck(){if(inAdm()){try{if(typeof bgPause==='function')bgPause();if(
 window.addEventListener('hashchange',admCheck);setTimeout(admCheck,50);
 
 /* start music automatically on the guest's first interaction (tap on "تفاصيل الدعوة", a tap, or scrolling down) */
-let autoDone=false,userTouched=false,userTouchedPause=false;
-function autoPlay(){if(autoDone||userTouched||inAdm())return;const s=draft||S,au=ensureAudio(s);
-  if(au){if(playing)toggleMusic();if(au.paused){try{const pr=au.play();if(pr&&pr.then)pr.then(()=>{autoDone=true;updatePlayer()}).catch(()=>{});else autoDone=!au.paused}catch(e){}}else autoDone=true}
+let autoDone=false,autoPend=false,userTouched=false,userTouchedPause=false;
+function autoPlay(){if(autoDone||autoPend||userTouched||inAdm())return;const s=draft||S,au=ensureAudio(s);
+  if(au){if(playing)toggleMusic();if(au.paused){try{autoPend=true;const pr=au.play();if(pr&&pr.then)pr.then(()=>{autoPend=false;autoDone=true;updatePlayer()}).catch(()=>{autoPend=false});else{autoPend=false;autoDone=!au.paused}}catch(e){autoPend=false}}else autoDone=true}
   else{if(!playing)toggleMusic();if(ac&&ac.state!=='running'){try{ac.resume().then(()=>{if(ac.state==='running'){autoDone=true;updatePlayer()}})}catch(e){}}else if(playing)autoDone=true}
   updatePlayer()}
 const gesture=e=>{if(e&&e.target&&e.target.closest&&e.target.closest('#mp,.panel,.edit'))return;autoPlay();if(e&&e.type!=='keydown'&&e.isTrusted)attachAnalyser()};
-['touchstart','touchend','pointerdown','pointerup','click','keydown'].forEach(t=>{window.addEventListener(t,gesture,{capture:true,passive:true});document.addEventListener(t,gesture,{capture:true,passive:true})});
+['touchend','pointerup','click','keydown'].forEach(t=>{window.addEventListener(t,gesture,{capture:true,passive:true});document.addEventListener(t,gesture,{capture:true,passive:true})});
 setTimeout(()=>{try{ensureAudio(S)}catch(e){}},300);
 /* try to start as soon as the invitation opens (allowed on some browsers); otherwise the first touch starts it */
 setTimeout(()=>{try{autoPlay()}catch(e){}},600);
@@ -363,7 +363,7 @@ window.addEventListener('scroll',()=>{if(window.scrollY>60)autoPlay()},{passive:
 let rvEls=[],rvTl=[],rvDirty=true,rvQueued=false;
 const rvReduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-function rvCollect(){rvEls=[...document.querySelectorAll('.frame, .frame .card > *:not(.info):not(.htl):not(.rules):not(#rsvpBox), .frame .info > .row, .frame .rules > li, #rsvpBox form > *, #rsvpBox > *:not(form), .msg, .msg > *:not(#rsvpBox), footer > *')];
+function rvCollect(){rvEls=[...document.querySelectorAll('.frame, .frame .card > *:not(.info):not(.htl):not(.rules):not(#rsvpBox), .frame .info > .row, .frame .rules > li, .msg, footer > *')];
   rvTl=[...document.querySelectorAll('.htl')];rvDirty=false}
 function rvRun(){rvQueued=false;if(rvDirty)rvCollect();const vh=window.innerHeight||800;
   for(const el of rvEls){let e=1;if(!rvReduce){const t=el.getBoundingClientRect().top;e=sm((vh*.98-t)/(vh*(el.classList.contains('frame')?.18:.3)))}
@@ -519,8 +519,9 @@ function mpPaint(){const[c,d]=mpPos(),p=d?Math.min(1,c/d)*100:0,f=$('#mpFill'),o
 let eqT=null,eqRaf=0,actx=null,anl=null,anlEl=null,fbuf=null,eqLast=0;
 function attachAnalyser(){try{const au=audio;if(!au||!audioSrc)return;
   if(!actx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;actx=new C()}
-  if(actx.state!=='running')actx.resume();
-  if(anlEl!==au){const src=actx.createMediaElementSource(au);anl=actx.createAnalyser();anl.fftSize=256;anl.smoothingTimeConstant=.88;src.connect(anl);anl.connect(actx.destination);anlEl=au;fbuf=new Uint8Array(anl.frequencyBinCount)}}catch(e){anl=null}}
+  const hook=()=>{try{if(actx.state!=='running'||anlEl===au||audio!==au)return;const src=actx.createMediaElementSource(au);anl=actx.createAnalyser();anl.fftSize=256;anl.smoothingTimeConstant=.88;src.connect(anl);anl.connect(actx.destination);anlEl=au;fbuf=new Uint8Array(anl.frequencyBinCount)}catch(e){anl=null}};
+  /* only route the song through Web Audio once the context is really running, otherwise iPhone plays it silently */
+  if(actx.state==='running')hook();else{const p=actx.resume();if(p&&p.then)p.then(hook).catch(()=>{})}}catch(e){anl=null}}
 function eqRun(on){clearInterval(eqT);cancelAnimationFrame(eqRaf);const bars=[...document.querySelectorAll('.mp-eq i')];
   if(!on){bars.forEach(b=>b.style.transform='');return}
   const n=bars.length;
