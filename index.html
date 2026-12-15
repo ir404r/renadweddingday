@@ -341,12 +341,12 @@ window.addEventListener('hashchange',admCheck);setTimeout(admCheck,50);
 
 /* start music automatically on the guest's first interaction (tap on "تفاصيل الدعوة", a tap, or scrolling down) */
 let autoDone=false,autoPend=false,userTouched=false,userTouchedPause=false;
-function autoPlay(){if(autoDone||autoPend||userTouched||inAdm())return;const s=draft||S,au=ensureAudio(s);
-  if(au){if(playing)toggleMusic();if(au.paused){try{autoPend=true;const pr=au.play();if(pr&&pr.then)pr.then(()=>{autoPend=false;autoDone=true;updatePlayer()}).catch(()=>{autoPend=false});else{autoPend=false;autoDone=!au.paused}}catch(e){autoPend=false}}else autoDone=true}
+function autoPlay(){if(autoDone||userTouched||inAdm())return;const s=draft||S,au=ensureAudio(s);
+  if(au){if(playing)toggleMusic();/* call play() on every gesture until it really starts: a pending or refused earlier attempt must never block a real tap */try{const pr=au.play();if(pr&&pr.then)pr.then(()=>{autoDone=true;updatePlayer()}).catch(()=>{});else autoDone=!au.paused}catch(e){}}
   else{if(!playing)toggleMusic();if(ac&&ac.state!=='running'){try{ac.resume().then(()=>{if(ac.state==='running'){autoDone=true;updatePlayer()}})}catch(e){}}else if(playing)autoDone=true}
   updatePlayer()}
 const gesture=e=>{if(e&&e.target&&e.target.closest&&e.target.closest('#mp,.panel,.edit'))return;autoPlay();if(e&&e.type!=='keydown'&&e.isTrusted)attachAnalyser()};
-['touchend','pointerup','click','keydown'].forEach(t=>{window.addEventListener(t,gesture,{capture:true,passive:true});document.addEventListener(t,gesture,{capture:true,passive:true})});
+['touchstart','touchend','pointerdown','pointerup','click','keydown'].forEach(t=>{window.addEventListener(t,gesture,{capture:true,passive:true});document.addEventListener(t,gesture,{capture:true,passive:true})});
 setTimeout(()=>{try{ensureAudio(S)}catch(e){}},300);
 /* try to start as soon as the invitation opens (allowed on some browsers); otherwise the first touch starts it */
 setTimeout(()=>{try{autoPlay()}catch(e){}},600);
